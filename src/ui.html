@@ -1,0 +1,782 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark">
+<title>Leave Planner</title>
+<style>
+  :root {
+    --bg: #0e1014;           /* = main.cpp kBg */
+    --card: #1b1e25;
+    --card2: #22262e;
+    --line: #2a2e36;
+    --ink: #e8ebf0;
+    --muted: #8a909b;
+    --off-ink: #f2a097;      /* weekends */
+    --hol: rgba(229, 83, 75, .45);
+    --hol-ink: #ffd5cf;      /* holidays */
+    --wkd: rgba(229, 83, 75, .08);
+    --mk: #e3a548;           /* make-up workdays */
+    --leave: #3b7ff0;        /* my leave */
+    --break: #6fa4ff;        /* the rest of my breaks */
+    --pv: #3fbf7f;           /* a pick under the mouse */
+    --accent: #3b7ff0;
+    --accent-ink: #8fb6ff;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); cursor: default;
+         -webkit-user-select: none; user-select: none;
+         font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", "Microsoft JhengHei UI", "Microsoft JhengHei", sans-serif; }
+  body.loading { visibility: hidden; }
+  button, input, select { font: inherit; color: inherit; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+  select, input[type=number] { padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line); background: #15181d; }
+  select { cursor: pointer; }
+  select option { background: var(--card); }
+  .btn { padding: 4px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card2); cursor: pointer; }
+  .btn:hover:not(:disabled) { border-color: #3a404b; background: #282c35; }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover:not(:disabled) { background: #4c8cf5; border-color: #4c8cf5; }
+  .icon { width: 30px; padding: 3px 0; font-size: 16px; line-height: 1.3; }
+
+  header { display: flex; align-items: center; gap: 10px; padding: 12px 18px 10px; }
+  header h1 { margin: 0 auto 0 0; font-size: 16px; font-weight: 650; }
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: clamp(330px, 34vw, 400px) minmax(0, 1fr); gap: 14px; padding: 0 18px 16px; }
+
+  /* the left panel */
+  aside { display: flex; flex-direction: column; min-height: 0; background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
+  .budget { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 14px 16px 6px; font-size: 15px; }
+  .stepper { display: flex; align-items: center; gap: 4px; }
+  #budget { width: 58px; text-align: center; font-size: 16px; font-weight: 650; -webkit-user-select: text; user-select: text; }
+  #budget::-webkit-inner-spin-button { display: none; }
+  .check { display: flex; align-items: center; gap: 6px; padding: 0 16px 10px; color: var(--muted); cursor: pointer; width: max-content; }
+  .check input { margin: 0; accent-color: var(--accent); cursor: pointer; }
+  .tabs { display: flex; gap: 2px; padding: 6px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .tabs button { flex: 1; padding: 5px 0; border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; }
+  .tabs button:hover { color: var(--ink); }
+  .tabs button[aria-selected="true"] { background: var(--card2); color: var(--ink); font-weight: 600; }
+  .badge { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: #fff; font-size: 11px; line-height: 18px; font-weight: 600; }
+  .badge.over { background: #c0392b; }
+  .badge:empty { display: none; }
+  .panel { flex: 1; min-height: 0; overflow: auto; padding: 12px 12px 14px; }
+  h2 { margin: 4px 4px 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .listhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 0 8px; }
+  .listhead h2 { margin: 0 4px; }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 9px; padding: 2px; background: #15181d; }
+  .seg button { padding: 2px 9px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); cursor: pointer; font-size: 12px; }
+  .seg button[aria-checked="true"] { background: var(--card2); color: var(--ink); font-weight: 600; }
+  .rows { display: flex; flex-direction: column; gap: 6px; }
+  .row { position: relative; padding: 8px 74px 8px 12px; border-radius: 10px; background: var(--card2); border: 1px solid transparent; cursor: pointer; }
+  .row:hover { border-color: #3a404b; }
+  .row.top { background: #1f2a3d; border-color: #2c4470; }
+  .row.top .take { font-size: 17px; }
+  .row.in { border-color: rgba(59, 127, 240, .6); }
+  .rtop { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .take { font-weight: 650; white-space: nowrap; }
+  .ratio { font-size: 12px; font-weight: 600; color: var(--pv); white-space: nowrap; }
+  .lbl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--hol-ink); font-size: 12px; }
+  .rdates { font-size: 13px; }
+  .rleave { font-size: 12px; color: var(--muted); }
+  .rover { font-size: 12px; color: var(--mk); }
+  .row .btn { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); padding: 3px 10px; font-size: 13px; }
+  .empty { margin: 6px 4px; color: var(--muted); }
+  .sum { margin: 2px 4px 10px; font-size: 15px; }
+  .sum.over { color: #ff8f80; }
+  .actions { display: flex; gap: 8px; margin: 12px 4px 0; }
+  .note { margin: 14px 4px 0; font-size: 12px; color: var(--muted); }
+  .foot { padding: 6px 16px 8px; font-size: 11px; color: var(--muted); border-top: 1px solid var(--line); }
+  .foot div + div { margin-top: 2px; }
+
+  /* the calendar */
+  #cal { display: flex; flex-direction: column; min-height: 0; }
+  .calhead { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 10px; }
+  #stats { margin-right: auto; color: var(--muted); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+  .legend .l-hol { background: var(--hol); }
+  .legend .l-off { background: var(--wkd); box-shadow: inset 0 0 0 1px rgba(242, 160, 151, .35); }
+  .legend .l-mk { border: 1.5px dashed var(--mk); }
+  .legend .l-leave { background: var(--leave); }
+  .legend .l-break { background: var(--card); box-shadow: inset 0 -3px 0 var(--break); }
+  .legend .l-pv { background: var(--pv); }
+  #months { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(214px, 1fr)); gap: 12px; align-content: start; padding-right: 4px; }
+  .month { padding: 8px 10px 10px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); }
+  .mtitle { margin: 0 2px 4px; font-weight: 600; }
+  .mgrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+  .wd { text-align: center; font-size: 11px; color: var(--muted); }
+  .d { height: 27px; padding: 0; border: 0; border-radius: 6px; background: transparent; font-size: 12.5px; font-variant-numeric: tabular-nums; cursor: default; }
+  .d.blank { visibility: hidden; }
+  .d.work { cursor: pointer; }
+  .d.work:hover { background: #2a2f39; }
+  .d.off { color: var(--off-ink); background: var(--wkd); }
+  .d.hol { color: var(--hol-ink); background: var(--hol); font-weight: 600; }
+  .d.mk { color: var(--mk); box-shadow: inset 0 0 0 1.5px var(--mk); }
+  .d.br { box-shadow: inset 0 -3px 0 var(--break); }
+  .d.pk, .d.pk:hover { background: var(--leave); color: #fff; font-weight: 600; }
+  .d.past { opacity: .4; }
+  .d.today { outline: 1.5px solid var(--ink); outline-offset: -1.5px; }
+  .d.pv { box-shadow: inset 0 0 0 2px var(--pv); opacity: 1; }
+  .d.pvk, .d.pvk:hover { background: var(--pv); color: #07170e; font-weight: 600; opacity: 1; }
+
+  #toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); max-width: calc(100% - 24px); padding: 7px 14px;
+           border-radius: 9px; background: #23272f; border: 1px solid #3a404b; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
+  #toast.bad { background: #3a1f22; border-color: rgba(240,104,106,.5); }
+</style>
+</head>
+<body class="loading">
+<header>
+  <h1 data-t="appName"></h1>
+  <select id="year" data-tip="yearLabel"></select>
+  <select id="week" aria-label="Week">
+    <option value="0" data-t="weekSun"></option>
+    <option value="1" data-t="weekMon"></option>
+  </select>
+  <select id="lang" aria-label="Language">
+    <option value="auto" data-t="langAuto"></option>
+    <option value="en">English</option>
+    <option value="zh-TW">繁體中文</option>
+  </select>
+</header>
+<main>
+  <aside>
+    <div class="budget">
+      <label for="budget" data-t="budgetPre"></label>
+      <span class="stepper">
+        <button class="btn icon" id="minus" data-tip="fewer">−</button>
+        <input id="budget" type="number" min="0" max="60" step="1" inputmode="numeric">
+        <button class="btn icon" id="plus" data-tip="more">+</button>
+      </span>
+      <span data-t="budgetPost"></span>
+    </div>
+    <label class="check"><input type="checkbox" id="past"><span data-t="past"></span></label>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-picks" data-tab="picks" data-t="tabPicks"></button>
+      <button role="tab" id="tab-mine" data-tab="mine"><span data-t="tabMine"></span><span class="badge" id="mineBadge"></span></button>
+    </div>
+    <div class="panel" id="p-picks" role="tabpanel">
+      <h2 data-t="bestTitle"></h2>
+      <div class="rows" id="best"></div>
+      <div class="listhead">
+        <h2 data-t="picksTitle"></h2>
+        <div class="seg" role="radiogroup" id="sort">
+          <button role="radio" data-sort="ratio" data-t="sortRatio"></button>
+          <button role="radio" data-sort="date" data-t="sortDate"></button>
+          <button role="radio" data-sort="length" data-t="sortLength"></button>
+        </div>
+      </div>
+      <div class="rows" id="picks"></div>
+      <p class="note" data-t="picksNote"></p>
+    </div>
+    <div class="panel" id="p-mine" role="tabpanel" hidden>
+      <div class="sum" id="mineSum"></div>
+      <div class="rows" id="mine"></div>
+      <div class="actions">
+        <button class="btn" id="copy" data-t="copy"></button>
+        <button class="btn" id="clear" data-t="clear"></button>
+      </div>
+      <p class="note" data-t="mineNote"></p>
+    </div>
+    <div class="foot" id="foot"></div>
+  </aside>
+  <section id="cal">
+    <div class="calhead">
+      <span id="stats"></span>
+      <div class="legend">
+        <span><i class="l-hol"></i><span data-t="lgHoliday"></span></span>
+        <span><i class="l-off"></i><span data-t="lgWeekend"></span></span>
+        <span><i class="l-mk"></i><span data-t="lgMakeup"></span></span>
+        <span><i class="l-leave"></i><span data-t="lgLeave"></span></span>
+        <span><i class="l-break"></i><span data-t="lgBreak"></span></span>
+        <span><i class="l-pv"></i><span data-t="lgPreview"></span></span>
+      </div>
+    </div>
+    <div id="months"></div>
+  </section>
+</main>
+<div id="toast" hidden></div>
+<script>
+'use strict';
+// ---------- core (pure: no DOM) ----------
+// tests/core.test.js runs this part (from the line above to the "page" line): keep it free of the
+// DOM and of chrome.webview. Don't change the two marker lines.
+const WORDS = {
+  en: {
+    appName: 'Leave Planner', langAuto: 'Same as Windows', weekSun: 'Weeks start on Sunday', weekMon: 'Weeks start on Monday',
+    yearLabel: 'Year', yearOpt: '{1}', budgetPre: 'I can take', budgetPost: 'days of leave', fewer: 'One day fewer', more: 'One day more',
+    past: 'Include days already past', tabPicks: 'Best picks', tabMine: 'My plan',
+    bestTitle: 'Longest break', picksTitle: 'Leave that joins holidays', sortRatio: 'Best value', sortDate: 'Date', sortLength: 'Longest',
+    takeGet: 'Take {1}, get {2} off', noLeave: 'No leave, {1} off', ratio: '×{1}', leaveOn: 'Leave: {1}',
+    add: 'Add', remove: 'Remove', overLeft: 'More than the {1} you have left', weekend: 'Weekend',
+    picksNote: 'Each pick joins a holiday to weekends or other holidays with as few days of leave as it takes. Point at one to see it on the calendar.',
+    noPicks: 'No leave of {1} or fewer joins a holiday in {2}.', noPicksZero: 'Set the days of leave you can take to see the ways to join holidays.', yearOver: '{1} is over. Tick “Include days already past” to see it anyway.',
+    noBest: 'No days of leave left to take in {1}.',
+    mineSum: 'Planned {1} of {2} · {3} left', mineOver: 'Planned {1} of {2} · {3} too many', mineEmpty: 'Click a workday on the calendar to take it as leave, or Add a pick.',
+    mineNote: 'Your plan is kept on this computer. Click a day of leave on the calendar to cancel it.',
+    copy: 'Copy', copied: 'Copied', copyFail: "Couldn't copy", clear: 'Clear {1}', clearSure: 'Click again to clear',
+    planTitle: 'Leave plan for {1} ({2} of {3} days)', planLine: '• {1}: {2} of leave ({3}); off {4}, {5}', planNone: '(no leave planned)',
+    lgHoliday: 'Holiday', lgWeekend: 'Weekend', lgMakeup: 'Make-up workday', lgLeave: 'My leave', lgBreak: 'My break', lgPreview: 'Preview',
+    stats: '{1}: {2} off, {5} of them holidays on weekdays',
+    tipWork: '{1} · click to take leave', tipLeave: '{1} · leave (click to cancel)', tipOff: '{1}', tipNamed: '{1} · {2}', tipUnknown: '{1} · no office calendar for this year',
+    foot: 'v{1} · Calendar data of {2} (DGPA office calendar), {3}', stLatest: 'up to date', stUpdated: 'just updated', stOffline: "couldn't check for updates",
+    stChecking: 'checking for updates…', stNewer: 'a newer version of the app is needed for the latest calendar',
+    dataNote: 'Days off are those of government offices; an employer may set days off in lieu differently.',
+    dayN: '{1} day', daysN: '{1} days', and: ', ', range: '{1} – {2}',
+    dayFmt: '{3} {5} {2}', dayFmtYear: '{3} {5} {2}, {4}',
+    wd: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], wdHead: ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'],
+    months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+    monthsShort: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+  },
+  'zh-TW': {
+    appName: '請假攻略', langAuto: '跟隨 Windows', weekSun: '週日開始', weekMon: '週一開始',
+    yearLabel: '年份', yearOpt: '{1} 年', budgetPre: '可以請', budgetPost: '天假', fewer: '少一天', more: '多一天',
+    past: '包含已經過去的日子', tabPicks: '請假攻略', tabMine: '我的安排',
+    bestTitle: '最長連休', picksTitle: '跟國定假日連在一起的請法', sortRatio: '最划算', sortDate: '日期', sortLength: '最長',
+    takeGet: '請 {3} 休 {4}', noLeave: '不用請假，連休 {2} 天', ratio: '×{1}', leaveOn: '請假：{1}',
+    add: '加入', remove: '移除', overLeft: '超過剩下的 {2} 天', weekend: '週末',
+    picksNote: '每一種請法都用最少的假，把國定假日和週末或其他假日接起來。滑鼠指著就會在月曆上顯示。',
+    noPicks: '{2} 年沒有請 {3} 天以內就能接上國定假日的請法。', noPicksZero: '設定可以請幾天假，就會列出跟國定假日連在一起的請法。', yearOver: '{1} 年已經過了。勾選「包含已經過去的日子」仍可查看。',
+    noBest: '{1} 年已經沒有可以請假的日子。',
+    mineSum: '已排 {4} 天，可請 {5} 天，還剩 {6} 天', mineOver: '已排 {4} 天，可請 {5} 天，超過 {6} 天', mineEmpty: '在月曆上點工作日就會排成請假，或在「請假攻略」按「加入」。',
+    mineNote: '安排只存在這台電腦。在月曆上點請假的日子可以取消。',
+    copy: '複製', copied: '已複製', copyFail: '無法複製', clear: '清除 {1} 年', clearSure: '再按一次清除',
+    planTitle: '{1} 年請假安排（已排 {2} 天，可請 {3} 天）', planLine: '・{1}：請 {6} 天（{3}），連休 {4}，共 {7} 天', planNone: '（還沒有安排請假）',
+    lgHoliday: '國定假日', lgWeekend: '週末', lgMakeup: '補班', lgLeave: '我的請假', lgBreak: '我的連休', lgPreview: '預覽',
+    stats: '{1} 年放假 {4} 天，其中 {5} 天是平日的國定假日或補假',
+    tipWork: '{1}・點一下請假', tipLeave: '{1}・請假（點一下取消）', tipOff: '{1}', tipNamed: '{1}・{2}', tipUnknown: '{1}・這一年還沒有辦公日曆',
+    foot: 'v{1}・日曆資料 {2}（人事行政總處辦公日曆表），{3}', stLatest: '已是最新', stUpdated: '剛更新', stOffline: '無法檢查更新',
+    stChecking: '正在檢查更新…', stNewer: '最新的日曆需要新版程式',
+    dataNote: '放假日依行政機關；公司的補假日期可能不同。',
+    dayN: '{1} 天', daysN: '{1} 天', and: '、', range: '{1} – {2}',
+    dayFmt: '{1}/{2}（{3}）', dayFmtYear: '{4}/{1}/{2}（{3}）',
+    wd: ['日', '一', '二', '三', '四', '五', '六'], wdHead: ['日', '一', '二', '三', '四', '五', '六'],
+    months: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
+    monthsShort: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
+  },
+};
+let lang = 'en';
+function setLanguage(l) { lang = Object.prototype.hasOwnProperty.call(WORDS, l) ? l : 'en'; }
+function tr(key, ...args) {
+  const s = WORDS[lang][key] !== undefined ? WORDS[lang][key] : WORDS.en[key];
+  if (s === undefined) return key;
+  return s.replace(/\{(\d)\}/g, (m, i) => (args[i - 1] === undefined ? m : String(args[i - 1])));
+}
+function list(key) { return WORDS[lang][key] || WORDS.en[key]; }
+function days(n) { return tr(n === 1 ? 'dayN' : 'daysN', n); }
+
+// Days are counted from 1970-01-01 (UTC, so local time never shifts them).
+function dayNum(y, m, d) { return Math.round(Date.UTC(y, m - 1, d) / 86400000); }
+function fromDayNum(n) { const t = new Date(n * 86400000); return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() }; }
+function weekday(n) { return (((n + 4) % 7) + 7) % 7; }  // 0 Sunday; 1970-01-01 was a Thursday
+function monthLength(y, m) { return dayNum(y, m + 1, 1) - dayNum(y, m, 1); }
+function dayKey(n) { const s = fromDayNum(n); return String(s.y) + String(s.m).padStart(2, '0') + String(s.d).padStart(2, '0'); }
+function keyDay(k) {
+  const m = /^(\d{4})(\d{2})(\d{2})$/.exec(k);
+  if (!m) return NaN;
+  const n = dayNum(+m[1], +m[2], +m[3]), s = fromDayNum(n);
+  return s.m === +m[2] && s.d === +m[3] ? n : NaN;
+}
+
+// The office calendar: calendar.json in the repo (made by tools/gen-calendar.mjs). The app takes the
+// newest of BUILTIN_CALENDAR, the copy it saved last time, and the one it fetches from CAL_URL.
+// A calendar whose schema is above CAL_SCHEMA needs a newer app and is never used.
+const CAL_SCHEMA = 1;
+const CAL_URL = 'https://raw.githubusercontent.com/Weili920/leave-planner/main/calendar.json';
+// node tools/gen-calendar.mjs --write rewrites the next line from calendar.json.
+const BUILTIN_CALENDAR = {"schema":1,"updated":"2026-12-17","source":"https://data.gov.tw/dataset/14718","names":{"newYear":["開國紀念日","New Year's Day"],"lunarEve2":["小年夜","Day before Lunar New Year's Eve","spring"],"lunarEve":["農曆除夕","Lunar New Year's Eve","spring"],"spring":["春節","Lunar New Year"],"peace":["和平紀念日","Peace Memorial Day"],"children":["兒童節","Children's Day","childrenTomb"],"tomb":["清明節","Tomb Sweeping Day","childrenTomb"],"childrenTomb":["兒童節及清明節","Children's Day & Tomb Sweeping Day"],"labor":["勞動節","Labor Day"],"dragonBoat":["端午節","Dragon Boat Festival"],"midAutumn":["中秋節","Mid-Autumn Festival"],"teachers":["教師節","Teachers' Day"],"national":["國慶日","National Day"],"retrocession":["光復節","Retrocession Day"],"constitution":["行憲紀念日","Constitution Day"],"dayOff":["補假","Day off in lieu",""],"adjusted":["調整放假","Adjusted day off",""],"workday":["補行上班","Make-up workday",""]},"years":{"2025":{"off":{"01-01":"newYear","01-27":"lunarEve2","01-28":"lunarEve","01-29":"spring","01-30":"spring","01-31":"spring","02-28":"peace","04-03":"dayOff","04-04":"childrenTomb","05-30":"dayOff","05-31":"dragonBoat","09-28":"teachers","09-29":"dayOff","10-06":"midAutumn","10-10":"national","10-24":"dayOff","10-25":"retrocession","12-25":"constitution"},"work":{"02-08":"workday"}},"2026":{"off":{"01-01":"newYear","02-15":"lunarEve2","02-16":"lunarEve","02-17":"spring","02-18":"spring","02-19":"spring","02-20":"dayOff","02-27":"dayOff","02-28":"peace","04-03":"dayOff","04-04":"children","04-05":"tomb","04-06":"dayOff","05-01":"labor","06-19":"dragonBoat","09-25":"midAutumn","09-28":"teachers","10-09":"dayOff","10-10":"national","10-25":"retrocession","10-26":"dayOff","12-25":"constitution"},"work":{}},"2027":{"off":{"01-01":"newYear","02-04":"lunarEve2","02-05":"lunarEve","02-06":"spring","02-07":"spring","02-08":"spring","02-09":"dayOff","02-10":"dayOff","02-28":"peace","03-01":"dayOff","04-04":"children","04-05":"tomb","04-06":"dayOff","04-30":"dayOff","05-01":"labor","06-09":"dragonBoat","09-15":"midAutumn","09-28":"teachers","10-10":"national","10-11":"dayOff","10-25":"retrocession","12-24":"dayOff","12-25":"constitution","12-31":"dayOff"},"work":{}}}};
+
+function checkCalendar(c) {
+  if (!c || typeof c !== 'object' || !Number.isInteger(c.schema) || c.schema < 1) return false;
+  if (typeof c.updated !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(c.updated)) return false;
+  if (!c.names || typeof c.names !== 'object' || !c.years || typeof c.years !== 'object') return false;
+  for (const v of Object.values(c.names)) if (!Array.isArray(v) || v.length < 2 || v.some(s => typeof s !== 'string')) return false;
+  const years = Object.keys(c.years);
+  if (!years.length) return false;
+  for (const y of years) {
+    const yr = c.years[y];
+    if (!/^\d{4}$/.test(y) || !yr || typeof yr !== 'object') return false;
+    for (const part of ['off', 'work']) {
+      const o = yr[part];
+      if (o === undefined) continue;
+      if (!o || typeof o !== 'object' || Array.isArray(o)) return false;
+      for (const [md, name] of Object.entries(o)) {
+        if (typeof name !== 'string' || !/^\d{2}-\d{2}$/.test(md) || Number.isNaN(keyDay(y + md.replace('-', '')))) return false;
+      }
+    }
+  }
+  return true;
+}
+function usableCalendar(c) { return checkCalendar(c) && c.schema <= CAL_SCHEMA; }
+function calYears(cal) { return Object.keys(cal.years).map(Number).sort((a, b) => a - b); }
+// Whether `a` should replace `b`: updated later, or on the same day with more years.
+function newerCalendar(a, b) { return a.updated > b.updated || (a.updated === b.updated && calYears(a).length > calYears(b).length); }
+function pickCalendar(cands) {
+  let best = null;
+  for (const c of cands) if (usableCalendar(c) && (!best || newerCalendar(c, best))) best = c;
+  return best;
+}
+
+function nameText(cal, key) { const v = cal.names[key]; return v ? (lang === 'zh-TW' ? v[0] : v[1]) : key; }
+// The name a break shows for a day's name: its group, or null for a name that labels nothing (補假).
+function groupOf(cal, key) { const v = cal.names[key]; if (!v || v.length < 3) return key; return v[2] || null; }
+
+// What a day is: off or a workday; kind holiday (a named day off), weekend, work or makeup (a
+// weekend workday); name a cal.names key; known false when the calendar has no such year (then
+// only Saturday and Sunday are off).
+function dayInfo(cal, n) {
+  const s = fromDayNum(n), yr = cal.years[String(s.y)], wd = weekday(n), weekend = wd === 0 || wd === 6;
+  const md = String(s.m).padStart(2, '0') + '-' + String(s.d).padStart(2, '0');
+  if (!yr) return { off: weekend, kind: weekend ? 'weekend' : 'work', name: null, known: false };
+  if (yr.work && yr.work[md] !== undefined) return { off: false, kind: 'makeup', name: yr.work[md], known: true };
+  if (yr.off && yr.off[md] !== undefined) return { off: true, kind: 'holiday', name: yr.off[md], known: true };
+  return { off: weekend, kind: weekend ? 'weekend' : 'work', name: null, known: true };
+}
+
+// A plan for `year` looks at the year and MARGIN days either side: a break may run over New Year.
+const MARGIN = 45;
+function makeSpan(cal, year) {
+  const from = dayNum(year, 1, 1) - MARGIN, to = dayNum(year, 12, 31) + MARGIN, info = [];
+  for (let n = from; n <= to; n++) info.push(dayInfo(cal, n));
+  return { cal, year, from, to, at: n => info[n - from] };
+}
+// Leave is taken on workdays of the year itself, from minDay on.
+function canTake(sp, n, minDay) { const i = sp.at(n); return !i.off && i.known && n >= minDay && fromDayNum(n).y === sp.year; }
+// Runs of days off ({s, e}), counting the days in `extra` (a Set) as off too.
+function offRuns(sp, extra) {
+  const runs = [];
+  let s = null;
+  for (let n = sp.from; n <= sp.to + 1; n++) {
+    const off = n <= sp.to && (sp.at(n).off || (extra && extra.has(n)));
+    if (off && s === null) s = n;
+    if (!off && s !== null) { runs.push({ s, e: n - 1 }); s = null; }
+  }
+  return runs;
+}
+function labelsIn(sp, s, e) {
+  const out = [];
+  for (let n = s; n <= e; n++) {
+    const i = sp.at(n), g = i.name && i.kind === 'holiday' ? groupOf(sp.cal, i.name) : null;
+    if (g && !out.includes(g)) out.push(g);
+  }
+  return out;
+}
+// A break: the days off from start to end, with leave on the days in `leave`.
+function makeBreak(sp, start, end, leave) { return { start, end, len: end - start + 1, leave, k: leave.length, labels: labelsIn(sp, start, end) }; }
+
+// The longest breaks with at most `budget` days of leave, longest first (then fewest days of leave,
+// then earliest), none overlapping another; budget 0 gives the longest holidays.
+function bestBreaks(cal, year, budget, minDay, count = 3) {
+  const sp = makeSpan(cal, year), work = [], all = [];
+  for (let n = sp.from; n <= sp.to; n++) if (!sp.at(n).off) work.push(n);
+  const first = dayNum(year, 1, 1), last = dayNum(year, 12, 31);
+  for (const r of offRuns(sp)) if (r.s >= first && r.s <= last && r.e >= minDay) all.push({ start: r.s, end: r.e, len: r.e - r.s + 1, leave: [] });
+  for (let a = 0; a < work.length; a++) {
+    if (!canTake(sp, work[a], minDay)) continue;
+    for (let b = a; b < work.length && b - a < budget && canTake(sp, work[b], minDay); b++) {
+      const s = a > 0 ? work[a - 1] + 1 : sp.from, e = b + 1 < work.length ? work[b + 1] - 1 : sp.to;
+      all.push({ start: s, end: e, len: e - s + 1, leave: work.slice(a, b + 1) });
+    }
+  }
+  all.sort((x, y) => y.len - x.len || x.leave.length - y.leave.length || x.start - y.start);
+  const out = [];
+  for (const b of all) {
+    if (out.length >= count) break;
+    if (out.every(o => b.end < o.start || b.start > o.end)) out.push(makeBreak(sp, b.start, b.end, b.leave));
+  }
+  return out;
+}
+
+// Leave that joins a holiday to the days off around it: every break that starts and ends with a run
+// of days off, takes all the workdays between as leave (at most `budget`), and has a holiday in it.
+// A run at either end must be at least half as long as the workdays that reach it, so a plain
+// weekend at the far side of a whole week (5 days of leave for 7 more off) isn't offered.
+function sweetSpots(cal, year, budget, minDay) {
+  const sp = makeSpan(cal, year), runs = offRuns(sp), out = [];
+  const len = r => r.e - r.s + 1;
+  for (let i = 0; i < runs.length; i++) {
+    const leave = [];
+    for (let j = i + 1; j < runs.length; j++) {
+      let ok = true;
+      for (let n = runs[j - 1].e + 1; n < runs[j].s && ok; n++) {
+        if (canTake(sp, n, minDay)) leave.push(n);
+        else ok = false;
+      }
+      if (!ok || leave.length > budget) break;
+      const gapL = runs[i + 1].s - runs[i].e - 1, gapR = runs[j].s - runs[j - 1].e - 1;
+      if (2 * len(runs[i]) < gapL || 2 * len(runs[j]) < gapR) continue;
+      const b = makeBreak(sp, runs[i].s, runs[j].e, leave.slice());
+      if (b.labels.length) out.push(b);
+    }
+  }
+  return out;
+}
+
+function sortBreaks(bs, by) {
+  const r = b => b.len / b.k;
+  const cmp = {
+    ratio: (x, y) => r(y) - r(x) || y.len - x.len || x.start - y.start,
+    date: (x, y) => x.start - y.start || x.k - y.k,
+    length: (x, y) => y.len - x.len || x.k - y.k || x.start - y.start,
+  }[by] || ((x, y) => x.start - y.start);
+  return bs.slice().sort(cmp);
+}
+
+// My plan: a Set of day numbers taken as leave; settings keep it as YYYYMMDD,YYYYMMDD,...
+function parsePlan(s) {
+  const out = new Set();
+  for (const k of String(s || '').split(',')) { const n = keyDay(k.trim()); if (!Number.isNaN(n)) out.add(n); }
+  return out;
+}
+function planString(set) { return [...set].sort((a, b) => a - b).map(dayKey).join(','); }
+// The days of leave in `year` that are still workdays (a newer calendar may have made one a holiday).
+function leaveIn(cal, year, picked) { return [...picked].filter(n => fromDayNum(n).y === year && !dayInfo(cal, n).off).sort((a, b) => a - b); }
+// The breaks my plan makes in `year`: every run of days off and leave with leave of the year in it.
+function planBreaks(cal, year, picked) {
+  const sp = makeSpan(cal, year), out = [];
+  for (const r of offRuns(sp, picked)) {
+    const leave = [];
+    for (let n = r.s; n <= r.e; n++) if (picked.has(n) && !sp.at(n).off) leave.push(n);
+    if (leave.some(n => fromDayNum(n).y === year)) out.push(makeBreak(sp, r.s, r.e, leave));
+  }
+  return out;
+}
+// The year shown first: this year, or the next once fewer than 10 workdays of this one are left.
+function autoYear(cal, today) {
+  const years = calYears(cal), y = fromDayNum(today).y;
+  if (!years.includes(y)) return years.find(v => v > y) || years[years.length - 1];
+  let left = 0;
+  for (let n = today; n <= dayNum(y, 12, 31); n++) if (!dayInfo(cal, n).off) left++;
+  return left < 10 && years.includes(y + 1) ? y + 1 : y;
+}
+function yearStats(cal, year) {
+  let off = 0, weekdays = 0;
+  for (let n = dayNum(year, 1, 1); n <= dayNum(year, 12, 31); n++) {
+    const i = dayInfo(cal, n), wd = weekday(n);
+    if (i.off) off++;
+    if (i.off && wd !== 0 && wd !== 6) weekdays++;
+  }
+  return { off, weekdays };
+}
+
+// Text.
+function fmtDay(n, year) {
+  const s = fromDayNum(n);
+  return tr(s.y === year ? 'dayFmt' : 'dayFmtYear', s.m, s.d, list('wd')[weekday(n)], s.y, list('monthsShort')[s.m - 1]);
+}
+function fmtRange(s, e, year) { return s === e ? fmtDay(s, year) : tr('range', fmtDay(s, year), fmtDay(e, year)); }
+// Consecutive days as [first, last] pairs.
+function dayRanges(ns) {
+  const out = [];
+  for (const n of [...ns].sort((a, b) => a - b)) {
+    if (out.length && out[out.length - 1][1] === n - 1) out[out.length - 1][1] = n;
+    else out.push([n, n]);
+  }
+  return out;
+}
+function fmtDays(ns, year) { return dayRanges(ns).map(([a, b]) => fmtRange(a, b, year)).join(tr('and')); }
+function labelText(cal, b) { return b.labels.length ? b.labels.map(k => nameText(cal, k)).join(tr('and')) : tr('weekend'); }
+function takeText(b) { return b.k ? tr('takeGet', b.k, days(b.len), b.k, b.len) : tr('noLeave', days(b.len), b.len); }
+function ratioText(b) { return tr('ratio', String(Math.round((b.len / b.k) * 10) / 10)); }
+function planText(cal, year, budget, picked) {
+  const used = leaveIn(cal, year, picked).length, lines = [tr('planTitle', year, used, budget)];
+  for (const b of planBreaks(cal, year, picked)) {
+    lines.push(tr('planLine', labelText(cal, b), days(b.k), fmtDays(b.leave, year), fmtRange(b.start, b.end, year), days(b.len), b.k, b.len));
+  }
+  if (lines.length === 1) lines.push(tr('planNone'));
+  return lines.join('\n');
+}
+function dayTip(cal, n, picked) {
+  const i = dayInfo(cal, n), d = fmtDay(n, fromDayNum(n).y);
+  if (!i.known) return tr('tipUnknown', d);
+  if (i.name) return tr('tipNamed', d, nameText(cal, i.name));
+  if (i.off) return tr('tipOff', d);
+  return tr(picked.has(n) ? 'tipLeave' : 'tipWork', d);
+}
+
+// ---------- page ----------
+const $ = id => document.getElementById(id);
+const host = window.chrome && window.chrome.webview;
+let B = null;  // the app's boot message
+let S = { lang: 'auto', week: 0, budget: 7, year: 0, sort: 'ratio', past: 0, tab: 'picks', plan: '' };
+let CAL = BUILTIN_CALENDAR, calStatus = 'checking', picked = new Set();
+let today = 0, year = 0, toastTimer = 0, clearTimer = 0;
+const cellOf = new Map();  // day number → its calendar cell (this year's months)
+let preview = null;
+
+function send(m) {
+  if (host) host.postMessage(m);
+  else if (m === 'ready') setTimeout(() => receive({ t: 'boot', ui: /^zh/i.test(navigator.language) ? 'zh-TW' : 'en', version: '0.0.0', settings: S, cal: '', test: false }), 0);
+}
+
+function toast(text, bad) {
+  const t = $('toast');
+  t.textContent = text;
+  t.classList.toggle('bad', !!bad);
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, 2000);
+}
+
+function todayNum() { const t = new Date(); return dayNum(t.getFullYear(), t.getMonth() + 1, t.getDate()); }
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+function minDay() { return S.past ? -Infinity : today; }
+function budget() { return S.budget; }
+function savePlan() { send('set:plan=' + planString(picked)); }
+
+// ---------- the lists ----------
+function rowEl(b, opts = {}) {
+  const r = el('div', 'row' + (opts.top ? ' top' : ''));
+  const inPlan = b.k > 0 && b.leave.every(n => picked.has(n));
+  const need = b.leave.filter(n => !picked.has(n)).length, left = budget() - leaveIn(CAL, year, picked).length;
+  r.classList.toggle('in', inPlan);
+  const top = el('div', 'rtop');
+  top.append(el('span', 'take', takeText(b)));
+  if (b.k) top.append(el('span', 'ratio', ratioText(b)));
+  const lbl = el('span', 'lbl', labelText(CAL, b));
+  lbl.title = lbl.textContent;  // the label may be cut short
+  top.append(lbl);
+  r.append(top, el('div', 'rdates', fmtRange(b.start, b.end, year)));
+  if (b.k) r.append(el('div', 'rleave', tr('leaveOn', fmtDays(b.leave, year))));
+  if (!inPlan && need > Math.max(0, left) && !opts.mine) r.append(el('div', 'rover', tr('overLeft', days(Math.max(0, left)), Math.max(0, left))));
+  if (b.k) {
+    const btn = el('button', 'btn' + (inPlan ? '' : ' primary'), tr(inPlan ? 'remove' : 'add'));
+    btn.onclick = e => {
+      e.stopPropagation();
+      for (const n of b.leave) { if (inPlan) picked.delete(n); else picked.add(n); }
+      savePlan();
+      renderAll();
+    };
+    r.append(btn);
+  }
+  r.onmouseenter = () => showPreview(b);
+  r.onmouseleave = () => showPreview(null);
+  r.onclick = () => scrollToDay(b.start);
+  return r;
+}
+
+function renderPicks() {
+  const md = minDay(), over = dayNum(year, 12, 31) < md;
+  const best = over ? [] : bestBreaks(CAL, year, budget(), md);
+  $('best').replaceChildren(...best.map((b, i) => rowEl(b, { top: i === 0 })));
+  if (!best.length) $('best').append(el('p', 'empty', over ? tr('yearOver', year) : tr('noBest', year)));
+  const picks = over ? [] : sortBreaks(sweetSpots(CAL, year, budget(), md), S.sort);
+  $('picks').replaceChildren(...picks.map(b => rowEl(b)));
+  if (!picks.length && !over) $('picks').append(el('p', 'empty', budget() ? tr('noPicks', days(budget()), year, budget()) : tr('noPicksZero')));
+  document.querySelectorAll('#sort button').forEach(b => b.setAttribute('aria-checked', b.dataset.sort === S.sort ? 'true' : 'false'));
+}
+
+function renderMine() {
+  const used = leaveIn(CAL, year, picked).length, left = budget() - used;
+  const sum = $('mineSum');
+  sum.textContent = tr(left < 0 ? 'mineOver' : 'mineSum', used, days(budget()), days(Math.abs(left)), used, budget(), Math.abs(left));
+  sum.classList.toggle('over', left < 0);
+  const bs = planBreaks(CAL, year, picked);
+  $('mine').replaceChildren(...bs.map(b => rowEl(b, { mine: true })));
+  if (!bs.length) $('mine').append(el('p', 'empty', tr('mineEmpty')));
+  const badge = $('mineBadge');
+  badge.textContent = used ? String(used) : '';
+  badge.classList.toggle('over', left < 0);
+  resetClear();
+}
+
+// ---------- the calendar ----------
+function renderCalendar() {
+  cellOf.clear();
+  preview = null;
+  const months = [], heads = list('wdHead'), first = S.week === 1 ? 1 : 0;
+  const mine = new Set();
+  for (const b of planBreaks(CAL, year, picked)) for (let n = b.start; n <= b.end; n++) mine.add(n);
+  for (let m = 1; m <= 12; m++) {
+    const box = el('div', 'month'), grid = el('div', 'mgrid');
+    box.dataset.m = String(m);
+    box.append(el('div', 'mtitle', list('months')[m - 1]), grid);
+    for (let i = 0; i < 7; i++) grid.append(el('div', 'wd', heads[(first + i) % 7]));
+    const start = dayNum(year, m, 1), lead = (weekday(start) - first + 7) % 7;
+    for (let i = 0; i < lead; i++) grid.append(el('span', 'd blank'));
+    for (let d = 1; d <= monthLength(year, m); d++) {
+      const n = start + d - 1, info = dayInfo(CAL, n), c = el('button', 'd', String(d));
+      c.tabIndex = -1;
+      c.dataset.n = String(n);
+      if (info.off) c.classList.add(info.kind === 'holiday' ? 'hol' : 'off');
+      if (info.kind === 'makeup') c.classList.add('mk');
+      if (!info.off && info.known) c.classList.add('work');
+      if (picked.has(n) && !info.off) c.classList.add('pk');
+      if (mine.has(n) && !(picked.has(n) && !info.off)) c.classList.add('br');
+      if (n < today) c.classList.add('past');
+      if (n === today) c.classList.add('today');
+      c.title = dayTip(CAL, n, picked);
+      cellOf.set(n, c);
+      grid.append(c);
+    }
+    months.push(box);
+  }
+  $('months').replaceChildren(...months);
+  const st = yearStats(CAL, year);
+  $('stats').textContent = tr('stats', year, days(st.off), days(st.weekdays), st.off, st.weekdays);
+}
+
+function showPreview(b) {
+  if (preview) for (let n = preview.start; n <= preview.end; n++) { const c = cellOf.get(n); if (c) c.classList.remove('pv', 'pvk'); }
+  preview = b;
+  if (!b) return;
+  for (let n = b.start; n <= b.end; n++) { const c = cellOf.get(n); if (c) c.classList.add('pv'); }
+  for (const n of b.leave) { const c = cellOf.get(n); if (c) c.classList.add('pvk'); }
+}
+
+function scrollToDay(n) {
+  const s = fromDayNum(n), box = s.y === year ? document.querySelector(`.month[data-m="${s.m}"]`) : null;
+  if (box) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+$('months').addEventListener('click', e => {
+  const c = e.target.closest('.d.work');
+  if (!c) return;
+  const n = Number(c.dataset.n);
+  if (picked.has(n)) picked.delete(n);
+  else picked.add(n);
+  savePlan();
+  renderAll();
+});
+
+// ---------- the rest ----------
+function showTab(tab, save) {
+  S.tab = tab;
+  document.querySelectorAll('[role=tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab ? 'true' : 'false'));
+  ['picks', 'mine'].forEach(t => { $('p-' + t).hidden = t !== tab; });
+  if (save) send('set:tab=' + tab);
+}
+
+function resetClear() {
+  clearTimeout(clearTimer);
+  clearTimer = 0;
+  $('clear').textContent = tr('clear', year);
+  $('clear').disabled = !leaveIn(CAL, year, picked).length;
+}
+
+function renderFoot() {
+  const st = { checking: 'stChecking', latest: 'stLatest', updated: 'stUpdated', offline: 'stOffline', newer: 'stNewer' }[calStatus];
+  $('foot').replaceChildren(el('div', '', tr('foot', B ? B.version : '', CAL.updated, tr(st))), el('div', '', tr('dataNote')));
+}
+
+function fillYears() {
+  const ys = calYears(CAL);
+  if (!ys.includes(year)) year = S.year && ys.includes(S.year) && S.year >= fromDayNum(today).y ? S.year : autoYear(CAL, today);
+  $('year').replaceChildren(...ys.map(y => new Option(tr('yearOpt', y), String(y))));
+  $('year').value = String(year);
+}
+
+function applyLanguage() {
+  document.documentElement.lang = lang;
+  document.title = tr('appName');
+  document.querySelectorAll('[data-t]').forEach(e => { e.textContent = tr(e.dataset.t); });
+  document.querySelectorAll('[data-tip]').forEach(e => { e.title = tr(e.dataset.tip); e.setAttribute('aria-label', tr(e.dataset.tip)); });
+  fillYears();
+}
+
+function renderAll() {
+  $('budget').value = String(S.budget);
+  $('past').checked = !!S.past;
+  renderPicks();
+  renderMine();
+  renderCalendar();
+  renderFoot();
+}
+
+function setBudget(v, save) {
+  if (!Number.isFinite(v)) return;
+  S.budget = Math.max(0, Math.min(60, Math.round(v)));
+  if (save) send('set:budget=' + S.budget);
+  renderAll();
+}
+
+// Fetches calendar.json from the repo; a newer one is used at once and saved for next time.
+async function refreshCalendar(url) {
+  calStatus = 'checking';
+  renderFoot();
+  try {
+    const r = await fetch(url + (url.includes('?') ? '&' : '?') + 't=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw new Error(String(r.status));
+    const c = await r.json();
+    if (checkCalendar(c) && c.schema > CAL_SCHEMA) calStatus = 'newer';
+    else if (!usableCalendar(c)) throw new Error('bad calendar');
+    else if (newerCalendar(c, CAL)) {
+      CAL = c;
+      calStatus = 'updated';
+      send('cal:' + JSON.stringify(c));
+      fillYears();
+      renderAll();
+      return;
+    } else calStatus = 'latest';
+  } catch (e) {
+    calStatus = 'offline';
+  }
+  renderFoot();
+}
+
+function receive(m) {
+  if (m.t === 'boot') {
+    const first = !B;
+    B = m;
+    S = Object.assign({}, S, m.settings);
+    setLanguage(m.ui);
+    $('lang').value = S.lang;
+    $('week').value = String(S.week);
+    if (first) {
+      today = todayNum();
+      let saved = null;
+      try { saved = m.cal ? JSON.parse(m.cal) : null; } catch (e) { saved = null; }
+      CAL = pickCalendar([BUILTIN_CALENDAR, saved]) || BUILTIN_CALENDAR;
+      picked = parsePlan(S.plan);
+    }
+    applyLanguage();
+    showTab(S.tab === 'mine' ? 'mine' : 'picks');
+    renderAll();
+    document.body.classList.remove('loading');
+    if (first && (host || m.calUrl)) refreshCalendar(m.calUrl || CAL_URL);
+    else if (first) { calStatus = 'latest'; renderFoot(); }
+  } else if (m.t === 'toast') {
+    toast(tr(m.key), true);
+  }
+}
+
+$('year').onchange = () => { year = Number($('year').value); S.year = year; send('set:year=' + year); renderAll(); $('months').scrollTop = 0; };
+$('week').onchange = () => { S.week = Number($('week').value); send('set:week=' + S.week); renderCalendar(); };
+$('lang').onchange = () => send('lang:' + $('lang').value);
+$('minus').onclick = () => setBudget(S.budget - 1, true);
+$('plus').onclick = () => setBudget(S.budget + 1, true);
+$('budget').oninput = () => { const v = parseInt($('budget').value, 10); if (Number.isFinite(v) && v >= 0 && v <= 60) setBudget(v, true); };
+$('budget').onchange = () => { setBudget(parseInt($('budget').value, 10), true); $('budget').value = String(S.budget); };
+$('past').onchange = () => { S.past = $('past').checked ? 1 : 0; send('set:past=' + S.past); renderAll(); };
+document.querySelectorAll('[role=tab]').forEach(b => { b.onclick = () => showTab(b.dataset.tab, true); });
+document.querySelectorAll('#sort button').forEach(b => { b.onclick = () => { S.sort = b.dataset.sort; send('set:sort=' + S.sort); renderPicks(); }; });
+$('copy').onclick = () => { send('copy:' + planText(CAL, year, budget(), picked)); toast(tr('copied')); };
+$('clear').onclick = () => {
+  if (!clearTimer) {
+    $('clear').textContent = tr('clearSure');
+    clearTimer = setTimeout(resetClear, 3000);
+    return;
+  }
+  for (const n of [...picked]) if (fromDayNum(n).y === year) picked.delete(n);
+  savePlan();
+  renderAll();
+};
+document.addEventListener('keydown', e => {
+  if (e.key === 'F5' || (e.ctrlKey && /^[rpfgu]$/i.test(e.key))) e.preventDefault();
+});
+// A new day while the app stays open.
+setInterval(() => {
+  const t = todayNum();
+  if (!B || t === today) return;
+  today = t;
+  renderAll();
+}, 30000);
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => e.preventDefault());
+if (host) host.addEventListener('message', e => receive(e.data));
+send('ready');
+</script>
+</body>
+</html>

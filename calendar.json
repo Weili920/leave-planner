@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "updated": "2026-12-17",
+  "source": "https://data.gov.tw/dataset/14718",
+  "names": {
+    "newYear": ["開國紀念日","New Year's Day"],
+    "lunarEve2": ["小年夜","Day before Lunar New Year's Eve","spring"],
+    "lunarEve": ["農曆除夕","Lunar New Year's Eve","spring"],
+    "spring": ["春節","Lunar New Year"],
+    "peace": ["和平紀念日","Peace Memorial Day"],
+    "children": ["兒童節","Children's Day","childrenTomb"],
+    "tomb": ["清明節","Tomb Sweeping Day","childrenTomb"],
+    "childrenTomb": ["兒童節及清明節","Children's Day & Tomb Sweeping Day"],
+    "labor": ["勞動節","Labor Day"],
+    "dragonBoat": ["端午節","Dragon Boat Festival"],
+    "midAutumn": ["中秋節","Mid-Autumn Festival"],
+    "teachers": ["教師節","Teachers' Day"],
+    "national": ["國慶日","National Day"],
+    "retrocession": ["光復節","Retrocession Day"],
+    "constitution": ["行憲紀念日","Constitution Day"],
+    "dayOff": ["補假","Day off in lieu",""],
+    "adjusted": ["調整放假","Adjusted day off",""],
+    "workday": ["補行上班","Make-up workday",""]
+  },
+  "years": {
+    "2025": {"off":{"01-01":"newYear","01-27":"lunarEve2","01-28":"lunarEve","01-29":"spring","01-30":"spring","01-31":"spring","02-28":"peace","04-03":"dayOff","04-04":"childrenTomb","05-30":"dayOff","05-31":"dragonBoat","09-28":"teachers","09-29":"dayOff","10-06":"midAutumn","10-10":"national","10-24":"dayOff","10-25":"retrocession","12-25":"constitution"},"work":{"02-08":"workday"}},
+    "2026": {"off":{"01-01":"newYear","02-15":"lunarEve2","02-16":"lunarEve","02-17":"spring","02-18":"spring","02-19":"spring","02-20":"dayOff","02-27":"dayOff","02-28":"peace","04-03":"dayOff","04-04":"children","04-05":"tomb","04-06":"dayOff","05-01":"labor","06-19":"dragonBoat","09-25":"midAutumn","09-28":"teachers","10-09":"dayOff","10-10":"national","10-25":"retrocession","10-26":"dayOff","12-25":"constitution"},"work":{}},
+    "2027": {"off":{"01-01":"newYear","02-04":"lunarEve2","02-05":"lunarEve","02-06":"spring","02-07":"spring","02-08":"spring","02-09":"dayOff","02-10":"dayOff","02-28":"peace","03-01":"dayOff","04-04":"children","04-05":"tomb","04-06":"dayOff","04-30":"dayOff","05-01":"labor","06-09":"dragonBoat","09-15":"midAutumn","09-28":"teachers","10-10":"national","10-11":"dayOff","10-25":"retrocession","12-24":"dayOff","12-25":"constitution","12-31":"dayOff"},"work":{}}
+  }
+}
